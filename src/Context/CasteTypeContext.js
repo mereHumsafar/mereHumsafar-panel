@@ -1,0 +1,110 @@
+import { create } from 'zustand';
+import axiosInstance from '../utils/axiosInstance';
+
+
+const useCasteType = create((set, get) => ({
+  categoryList: [],
+  flatCategoryList: [],
+  selectedCategory: null,
+  subCategories: [],
+
+  addCasteType: async (category) => {
+    try {
+      const response = await axiosInstance.post('/api/master/caste', category);
+      const newCategory = response.data;
+
+      set((state) => ({
+        flatCategoryList: [...state.flatCategoryList, newCategory],
+        categoryList: !newCategory.parentCategoryId
+          ? [...state.categoryList, newCategory]
+          : state.categoryList,
+      }));
+    } catch (error) {
+      console.error("Failed to add category:", error);
+    }
+  },
+
+  
+
+  setSelectedCategory: (mainCatId) => {
+    const allCategories = get().flatCategoryList;
+    const subCategories = allCategories.filter(
+      (cat) => cat.parentCategoryId === mainCatId
+    );
+    set({
+      selectedMainCatId: mainCatId,
+      subCategories: subCategories
+    });
+  },
+
+
+  getAllCaste: async () => {
+    try {
+      const res = await axiosInstance.get('/api/master/caste');
+      const allCategories = res?.data || [];
+
+      const mainCats = allCategories.filter(cat => cat.subCategories != []);
+
+      set({
+        flatCategoryList: allCategories,
+        categoryList: mainCats,
+      });
+
+      console.log(mainCats, "main cats");
+      console.log(allCategories, "filtered cats");
+
+      return mainCats;
+    } catch (error) {
+      console.error("Failed to fetch categories:", error);
+      return [];
+    }
+  },
+
+  removeCaste: async (id) => {
+    try {
+      const res = await axiosInstance.delete(`/api/master/caste/${id}`);
+
+      set((state) => ({
+        flatCategoryList: state.flatCategoryList.filter(cat => cat._id !== id),
+        categoryList: state.categoryList.filter(cat => cat._id !== id),
+        subCategories: state.subCategories.filter(cat => cat._id !== id),
+      }));
+      return res;
+    }catch (error) {
+            if(error?.response?.data?.message){
+                alert(error?.response?.data?.message);
+            }else{
+                alert("Failed to delete brand");
+            }
+        }
+  },
+
+  handleEditCaste: async (id, updatedCategory) => {
+    try {
+      const response = await axiosInstance.put(
+        `/api/master/caste/${id}`,
+        updatedCategory
+      );
+
+      const updatedData = response.data;
+
+      set((state) => ({
+        flatCategoryList: state.flatCategoryList.map(cat =>
+          cat._id === id ? { ...cat, ...updatedData } : cat
+        ),
+        categoryList: state.categoryList.map(cat =>
+          cat._id === id ? { ...cat, ...updatedData } : cat
+        ),
+        subCategories: state.subCategories.map(cat =>
+          cat._id === id ? { ...cat, ...updatedData } : cat
+        ),
+      }));
+    } catch (error) {
+      console.error('Failed to update category:', error);
+    }
+  }
+}))
+
+  ;
+
+export default useCasteType;
